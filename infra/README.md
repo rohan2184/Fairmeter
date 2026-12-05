@@ -32,7 +32,7 @@ The stack prints three outputs:
 
 | Output | Use |
 |--------|-----|
-| `SiteUrl` | the public `https://d….cloudfront.net` address |
+| `SiteUrl` | the public address — `https://fairmeter.halclyon.app` (D-15) |
 | `DistributionId` | for manual `aws cloudfront create-invalidation` |
 | `BucketName` | the private origin |
 
@@ -113,13 +113,16 @@ pages link to `/`, so the site must be served from the root of its domain. Putti
 a prefix (an S3 sub-path, an `/app/` route) 404s every asset until `base` matches that
 prefix. This is why the bucket has no other content in it.
 
+## Custom domain
+
+`fairmeter.halclyon.app`, set by `domainName` and `certificateArn` in `cdk.json` context
+(D-15). DNS is on Cloudflare: a **DNS-only (grey-cloud)** CNAME to the distribution, and the
+ACM validation CNAME, which must stay for renewals. Never proxy either record — CloudFront is
+the edge. Changing the name means a new us-east-1 certificate, its validation CNAME at
+Cloudflare, then both context values together.
+
 ## Still to come
 
-- **A custom domain.** An ACM certificate *in us-east-1*, plus `domainNames` and
-  `certificate` on the existing `Distribution` — an in-place update, not a recreate, so
-  nothing here has to be thrown away. Set `minimumProtocolVersion: TLS_V1_2_2021` at the
-  same time: until there is a custom certificate, AWS fixes the security policy and the
-  setting is silently ignored, so it is left out rather than stated falsely.
 - **Access logs and alarms.** Neither is free, and neither is worth it before the site has
   users.
 

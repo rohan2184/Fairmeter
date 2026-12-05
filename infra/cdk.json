@@ -5,6 +5,8 @@
     "exclude": ["README.md", "cdk*.json", "**/*.d.ts", "**/*.js", "node_modules", "package*.json"]
   },
   "context": {
+    "domainName": "fairmeter.halclyon.app",
+    "certificateArn": "arn:aws:acm:us-east-1:565398310596:certificate/32995b32-be1e-4647-a63e-7b35171af823",
     "@aws-cdk/aws-lambda:recognizeLayerVersion": true,
     "@aws-cdk/core:checkSecretUsage": true,
     "@aws-cdk/aws-iam:minimizePolicies": true,
