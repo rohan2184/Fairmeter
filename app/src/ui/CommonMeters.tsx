@@ -55,7 +55,7 @@ export function CommonMeters({
                   onChange={(e) => update(r.id, { name: e.target.value })}
                 />
                 <button
-                  className="ghost danger"
+                  className="link danger"
                   onClick={() => onChange(rows.filter((x) => x.id !== r.id))}
                 >
                   Remove
@@ -107,7 +107,7 @@ export function CommonMeters({
 
       <div className="row-actions">
         <button
-          className={rows.length > 0 ? 'ghost' : undefined}
+          className="ghost"
           onClick={() =>
             onChange([...rows, blankCommonRow(rows.length === 0 ? 'Motor / water pump' : '')])
           }

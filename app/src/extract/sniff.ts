@@ -1,7 +1,13 @@
-import type { DocumentKind } from '../../app/src/extract/types';
+import type { DocumentKind } from './types';
 
 /**
  * What a document IS, decided by its first few bytes.
+ *
+ * It lives on the SHARED side, beside `types.ts`, because both ends need it and
+ * they must agree: the Lambda's gate decides what it was handed, and the
+ * browser's upload control rejects what the Lambda would rather than spending
+ * an upload to find out (E3.1). One implementation, so "the browser rejects
+ * what the Lambda would" is a fact about the code and not an intention.
  *
  * D-20 is explicit that this is never the file extension and never a
  * `Content-Type` the caller chose. Both are strings someone else wrote; the

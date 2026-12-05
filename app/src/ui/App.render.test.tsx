@@ -180,10 +180,9 @@ describe('App renders and works in a browser environment', () => {
       container.querySelector('.theme-toggle .segment[aria-pressed="true"]')?.textContent;
     const attr = () => document.documentElement.getAttribute('data-theme');
 
-    // System is the default, and it must write nothing: the stylesheet's
-    // prefers-color-scheme block is what decides.
-    expect(pressed()).toBe('System');
-    expect(attr()).toBeNull();
+    // Light is the default on a first visit, whatever the OS prefers.
+    expect(pressed()).toBe('Light');
+    expect(attr()).toBe('light');
 
     click('Dark');
     expect(attr()).toBe('dark');
@@ -192,6 +191,7 @@ describe('App renders and works in a browser environment', () => {
     click('Light');
     expect(attr()).toBe('light');
 
+    // System writes nothing: the stylesheet's prefers-color-scheme block decides.
     click('System');
     expect(attr()).toBeNull();
     expect(localStorage.getItem('fairmeter:theme')).toBe('system');

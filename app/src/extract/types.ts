@@ -8,12 +8,9 @@ import type { BillFields } from '../ui/formState';
  * `candidate.ts`.
  */
 
-/** What the browser sends. The bytes are base64 because the transport is JSON. */
-export interface ExtractRequest {
-  /** The plan the owner already chose. The schema is generated for it (D-21). */
-  providerId: string;
-  planId: string;
-  /** The document, base64-encoded. */
+/** One uploaded file. The bytes are base64 because the transport is JSON. */
+export interface ExtractDocument {
+  /** The file, base64-encoded. */
   data: string;
   /**
    * What the browser believes it is. ADVISORY ONLY — the Lambda sniffs magic
@@ -21,6 +18,28 @@ export interface ExtractRequest {
    * (D-20, E1.1).
    */
   declaredType: string;
+}
+
+/**
+ * What the browser sends.
+ *
+ * `documents` is a LIST because the bill is printed on both sides and the sides
+ * carry different halves of the answer (D-27). The utility's emailed PDF holds
+ * both pages in one file and arrives as one entry; a photograph of each side
+ * arrives as two. They go into a single Messages call in the order given —
+ * front first — so there is still one call and one candidate (D-21).
+ *
+ * Each entry is sniffed independently, which is why the two sides are NOT
+ * stitched into one image before upload: a synthetic composite is a file whose
+ * magic bytes say nothing about what was actually photographed, and that sniff
+ * is one of D-20's controls.
+ */
+export interface ExtractRequest {
+  /** The plan the owner already chose. The schema is generated for it (D-21). */
+  providerId: string;
+  planId: string;
+  /** One or two files, front first. Never empty. */
+  documents: ExtractDocument[];
 }
 
 /** The document kinds the model is given. Decided by magic bytes, not by name. */
@@ -142,8 +161,20 @@ export const fail = (
  * call and is settled in S3 with E1.2.
  */
 export const LIMITS = {
-  /** Bytes of raw document, before base64. A phone photo of a bill is ~2–5 MB. */
+  /**
+   * Bytes of raw document, before base64, PER FILE. A phone photo of a bill is
+   * ~2–5 MB. The browser downscales one that exceeds this rather than refusing
+   * it outright, so the owner never resizes anything by hand (D-27).
+   */
   maxBytes: 8 * 1024 * 1024,
+  /**
+   * And per REQUEST, across every file in it. Two sides at the per-file cap,
+   * which is what keeps D-22's promise for the two-photograph case while still
+   * bounding one request (D-27).
+   */
+  maxTotalBytes: 16 * 1024 * 1024,
+  /** Front and back. A bill has two sides and there is no third thing to send. */
+  maxDocuments: 2,
   /** Accepted document kinds, by magic bytes. */
   kinds: ['pdf', 'jpeg', 'png'] as DocumentKind[],
 } as const;

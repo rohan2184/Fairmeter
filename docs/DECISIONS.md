@@ -350,12 +350,16 @@ next deploy deleted.
 refuses to publish a missing build). GitHub Actions via OIDC is the intended next step if the
 project grows; CodePipeline is the in-AWS alternative. Recorded in `infra/README.md`.
 
-**Domain:** the CloudFront `*.cloudfront.net` address for now. A custom domain is an ACM
-certificate in us-east-1 plus `domainNames` on the existing distribution — an in-place
-update, so choosing to wait costs nothing later. Note that `minimumProtocolVersion` is
-deliberately **not** set until then: with the default CloudFront certificate its security
-policy is fixed by AWS and the setting is silently ignored, so stating it would only look
-like a guarantee that is not there.
+**Domain (updated 2026-12-04):** `https://fairmeter.halclyon.app`. `halclyon.app` is
+registered at Namecheap with DNS on Cloudflare (free plan, DNSSEC on). The subdomain is a
+**DNS-only (grey-cloud) CNAME** to the distribution: CloudFront is the single edge, so there
+is no second TLS hop, no second cache to purge, and the response headers are CloudFront's
+alone. The ACM certificate is in us-east-1, validated by a DNS-only CNAME at Cloudflare that
+must stay for renewals; the zone's CAA records allow `amazon.com`. `domainName` and
+`certificateArn` live in `infra/cdk.json` context, so every deploy keeps them, and with a
+custom certificate `minimumProtocolVersion: TLS_V1_2_2021` now actually applies. Before
+this the site was on the bare `*.cloudfront.net` address, where AWS fixes the security
+policy and the setting would have been silently ignored.
 
 **Response headers, added in the same decision:** a `ResponseHeadersPolicy` carrying HSTS
 (one year, `includeSubdomains`, never `preload` from a domain that is not ours),
@@ -799,6 +803,153 @@ against, and that answer has not changed. What was never true was the closing cl
 had been confirmed in practice. The confirmation that counts is a `200`, and until E1.2's
 checkpoint produces one, nothing in this repository should say access is proven.
 
+### D-25 — The utility's name is transcribed, because it is the only wrong-provider signal
+**Status:** ✅ Decided (2026-09-15)
+
+Confirmed by the owner in S3, built in S2. Written down here because protocol rule 6 says a
+decision the owner answered belongs in this file and not only in a diff.
+
+**Decision — `billFieldsSchema` emits one property that is not a `BillFields` key:
+`document.utility`, the utility's name exactly as printed on the bill.** It is transcribed
+like any other field, compared to the selected provider by the handler, and never reaches
+the form.
+
+**Why it cannot be derived instead.** E1.3 owes a named `wrong-provider` reason, and the
+candidate alone cannot supply one. An Adani bill filled in under a Torrent plan is a *valid*
+bill: every rate on it is real, the engine recomputes it correctly, and the computed total
+agrees with the printed one. D-18's cross-check — the only other evidence in the system —
+therefore does not fire. Selecting the wrong provider is the one owner error that produces a
+confidently correct-looking wrong answer, and the name on the paper is the only thing that
+distinguishes it.
+
+**The comparison is deliberately generous**, and the asymmetry is the reason. Telling someone
+their correct bill is the wrong bill trains them to dismiss the warning; missing a wrong one
+leaves it facing the cross-check and every other guard. So a near match passes, and only a
+clear mismatch warns.
+
+**Cost of removing it** — one field of output, and the `wrong-provider` code. Nothing else
+depends on it. E0.1's checkpoint is unaffected: it constrains the *rate* properties, and
+`schema.test.tsx` additionally asserts the meta object is exactly `{ utility }` and sits
+outside the scalar half.
+
+---
+
+### D-26 — Thinking depth is provisional until the first live run measures it
+**Status:** ⏳ Provisional (2026-09-15) — **medium, pending measurement**
+
+A question D-22 could not have settled, because it did not exist when D-22 was written: on
+`anthropic.claude-opus-5` thinking is **on by default**, and thinking tokens are spent against
+`MAX_OUTPUT_TOKENS` alongside the answer. D-22 sized 4096 against answer tokens alone —
+roughly forty short strings, 600–1,000 tokens, with generous headroom. That headroom is now
+shared with something D-22 did not know about.
+
+**Decision — `EFFORT` is `medium`, recorded as provisional, and settled by measurement rather
+than argument.** The owner's call in S3: keep medium, decide properly once there is a number.
+
+**Why medium and not low.** The job is not pure transcription. Picking the tariff-table row
+matching the chosen plan *and* the load band is a judgement, and it is the one misread that
+produces no symptom — a plausible rate, of the right magnitude, in the right units, which
+sails past everything except D-18's cross-check. Why not high: it spends more of a ceiling the
+answer itself must also fit inside, and a truncated read arrives as a `malformed-response` the
+owner cannot act on and cannot distinguish from a bad model.
+
+**What turns it into a measurement.** `ModelUsage.thinkingTokens` and `stopReason` are logged
+on every call (E1.4). The first live E1.2 run says what medium actually costs against 4096;
+E5.1's eval says whether the accuracy justifies it. If thinking plus answer approaches the
+ceiling, the fix is to raise `MAX_OUTPUT_TOKENS` — amending D-22 — rather than to lower effort
+silently, because the ceiling's job was always to bound a runaway, not to trim a legitimate
+read.
+
+**Until then this entry stays ⏳.** `EFFORT` lives in `lambda/extract/bedrock.ts` beside the
+ceiling it competes with, with the reasoning above in its doc comment.
+
+---
+
+### D-27 — A bill has two sides, so an upload has two files
+**Status:** ✅ Decided (2026-09-15)
+
+**The contradiction that forced it.** S2 established that the reference bill is printed on
+both sides and that page 2 — the tariff table — is where nearly every RATE the schema asks
+for is printed. The roadmap recorded the consequence for E3: *the upload control has to
+accept both sides.* But `ExtractRequest` carried a single `data: string`, the gate sniffed a
+single buffer, and `bedrock.ts` built a single document block. An emailed PDF was fine, since
+both pages live in one file. **Two photographs were not expressible at all.**
+
+So E3.1 could not be built without changing E0.2's contract and E1.1's gate, two rows already
+✅. Protocol rule 7 says that is an amendment to propose, not a thing to work around.
+
+**Decision — the contract carries one or two documents, front first, in ONE call.**
+`ExtractRequest.documents` is a list of `{ data, declaredType }`. The gate sniffs, sizes and
+checks each entry INDEPENDENTLY; `bedrock.ts` maps them to document blocks in the order given.
+D-21's one-call rule survives intact — the two sides of a bill are one document for the
+purpose of reading it, and a single candidate comes back.
+
+**Rejected — two calls merged in the browser.** It doubles the per-bill cost, and merging two
+partial candidates needs a rule for which half wins that no owner can see or check. D-21 says
+one call for a reason.
+
+**Rejected — stitching the two photographs into one image before upload.** The owner asked
+whether this could be combined with the list, and the answer is that one half of it can. What
+cannot: per-file magic-byte sniffing is one of D-20's four controls, and a synthetic composite
+is a file whose magic bytes say nothing about what was actually photographed. Re-encoding also
+costs exactly the detail the model needs to read small printed rates.
+
+**Accepted from that option — a rescue path, and only a rescue path.** A photograph OVER the
+per-file cap is downscaled in a canvas (`extract/downscale.ts`) rather than refused, so D-22's
+promise that the owner never resizes anything by hand survives a high-megapixel phone. Under
+the cap the file the owner picked is the file that is sent, untouched, because a re-encode that
+buys nothing is not worth its cost. If the shrink fails for any reason — no `createImageBitmap`,
+a canvas the browser will not read back, an image it cannot decode — the original bytes come
+back and the file is plainly refused. **A failure to shrink must never look like a success.**
+
+**Amends D-22's size cap.** 8 MB per FILE, 16 MB per REQUEST. D-22 sized 8 MB against one
+document and promised the owner would never resize anything; two 5 MB photographs break that
+promise under a single 8 MB total. The per-request cap still bounds one request, which was the
+cap's actual job. Owner's call, 2026-09-15.
+
+**Consequence for the sniffer.** `sniff.ts` moved from `lambda/extract/` to
+`app/src/extract/`, beside `types.ts`, and the Lambda now imports it from there. Both ends need
+it and they must agree: the gate decides what it was handed, and the browser's upload control
+refuses what the gate would rather than spending an upload to find out. One implementation, so
+"the browser rejects what the Lambda would" is a property of the code and not an intention.
+
+---
+
+---
+
+### D-28 — The scan is a receipt, so it never blocks the record
+**Status:** ✅ Decided (2026-09-15)
+
+D-19 decided *where* the uploaded bill comes to rest: on the device, in IndexedDB, keyed to
+the cycle it produced. It was written before D-27 and before anything was built, so three
+questions it could not have answered came up the moment E4.1 was. All three were put to the
+owner in S6 and answered.
+
+**Which bytes are kept — both sides, as sent.** An upload is one or two documents since D-27,
+and both halves are kept: the rates are on the back, and a rate is exactly what a disputed
+share turns on. What is stored is what was actually SENT, which for an over-cap photograph is
+the downscaled copy rather than the camera's original. Two reasons. The scan is evidence about
+an extraction, and evidence should be the thing the model was shown — a receipt for a read that
+differs from what was read is worse than no receipt. And it bounds the store by D-27's caps:
+at most 16 MB per cycle, on a phone, where the quota is not ours to spend.
+
+**A scan that cannot be written does not stop the cycle being saved.** D-19 already ranks
+these — the figures are the record, the scan is a receipt — so the ordering follows: the cycle
+saves, and the UI says once that the scan could not be kept. A quota-exceeded IndexedDB, a
+private window or blocked site storage is a normal condition on the devices this app runs on,
+and `createLocalStore` already degrades rather than throwing for the same reason. Silence was
+rejected: an owner who later finds history with no scan and no reason is owed the sentence.
+
+**The scan can be removed on its own.** A bill carries a name, an address and a consumer
+number. Deleting the cycle to get rid of the image would mean destroying the split to destroy
+the receipt, which inverts D-19's ranking a second time. History therefore offers *Remove scan*
+beside Delete; deleting the cycle still deletes its images, which is E4.1's checkpoint.
+
+**Consequence:** the image store is a SECOND store with its own interface, async because
+IndexedDB is, injected into `App` the way `CycleStore` is, and never imported by anything under
+`engine/`. `exportAll()` is untouched (E4.3): a cycle exported and re-imported elsewhere keeps
+every figure and loses its scan, exactly as D-19 said.
+
 ---
 
 ## ⏳ Pending
@@ -881,3 +1032,27 @@ Options:
 ---
 
 *(P-03, P-04, P-05 resolved — see D-05, D-06, D-07 above.)*
+
+### P-07 — A contact address on the site
+**Status:** ⏳ Pending (raised 2026-12-04)
+
+The site now has a footer, a privacy page and a terms page (`app/src/ui/Footer.tsx`,
+`app/public/privacy.html`, `app/public/terms.html`). The owner chose, on 2026-12-04, to
+**leave the contact address out for now**: the mailbox on `halclyon.app` (mail is hosted at
+Namecheap) does not exist yet, and an address that bounces is worse than none.
+
+**Decided alongside it, the same day:** the footer names **Rohan Upadhyay** as the copyright
+holder, links to `halclyon.app` as "A Halclyon project", carries a not-affiliated disclaimer
+and a line on where rates come from, and shows the version and build month
+(`__APP_VERSION__` and `__BUILD_MONTH__`, injected by `vite.config.ts`). `package.json` moved
+from `0.0.0` to `1.0.0` to match the v1 that is live; it becomes `2.0.0` at M6.
+
+**To close:** create the mailbox, then add the address in **both** places: the footer's base
+line and a "Contact" section at the end of `privacy.html`, since a privacy page is where
+someone looks to ask what happened to their data. Bump the "Last updated" date on that page.
+
+**Also owed before `/api/extract` goes live (S4):** `privacy.html` names "Claude by
+Anthropic" as the model that reads the bill and says the server stores nothing. Both are
+true of the design (D-17, D-19), but the route is not settled: Bedrock refused the account
+(D-24), and the first-party API is the likely replacement. When the route is chosen, re-read
+that page and make it say which one, and what that provider keeps.

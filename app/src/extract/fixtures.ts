@@ -63,7 +63,7 @@ export const REFERENCE_FIXTURE: ExtractFixture = {
   label: 'Torrent Power, Ahmedabad — July 2026 (the reference bill)',
   providerId: 'torrent-ahmedabad',
   planId: 'nonRgp-upto5kw',
-  document: { kind: 'pdf', path: '100113210.pdf' },
+  document: { kind: 'pdf', path: 'reference/100113210.pdf' },
   text: referenceText,
   // The same figures the golden test pins, as the owner would have typed them.
   expected: sampleBill(),

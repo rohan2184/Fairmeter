@@ -61,8 +61,9 @@ describe.skipIf(!live)('E1.2 — the reference bill, read by the model', () => {
         body: JSON.stringify({
           providerId: fixture.providerId,
           planId: fixture.planId,
-          data: bytes.toString('base64'),
-          declaredType: 'application/pdf',
+          // One entry: the utility's emailed PDF carries both sides of the
+          // bill in one file. A photographed bill sends two (D-27).
+          documents: [{ data: bytes.toString('base64'), declaredType: 'application/pdf' }],
         }),
       });
 

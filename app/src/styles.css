@@ -604,11 +604,7 @@ h3 {
 }
 
 .panel-actions button { width: 100%; }
-
-.panel-actions-split {
-  display: flex;
-  gap: var(--space-2);
-}
+.panel-actions button.link { width: auto; align-self: flex-start; }
 
 .panel-actions .hint { margin: 0; }
 
@@ -695,6 +691,48 @@ h3 {
 }
 
 .footer-inner p { margin: 0 0 var(--space-2); }
+
+/* The base line: owner, the two legal pages, the build. Ruled off from the
+   columns above it, and quieter than them. */
+.footer-base {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-5);
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+  font-size: var(--size-small);
+  color: var(--text-muted);
+}
+
+.footer-base p { margin: 0; }
+
+.footer-base nav {
+  display: flex;
+  gap: var(--space-4);
+}
+
+.footer-base a {
+  color: var(--text);
+  text-underline-offset: 3px;
+}
+
+.footer-base a:hover { color: var(--accent); }
+
+.footer-base a:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.footer-base .footer-build {
+  margin-left: auto;
+  font-family: var(--face-mono);
+}
+
+@media (max-width: 600px) {
+  .footer-base .footer-build { margin-left: 0; width: 100%; }
+}
 
 .footer-name {
   font-family: var(--face-display);
@@ -839,6 +877,7 @@ h3 {
 .disclosure[open] > summary::before { content: "−"; }
 
 .disclosure-title {
+  flex: none;
   font-size: var(--size-small);
   font-weight: 600;
 }
@@ -848,6 +887,7 @@ h3 {
   font-family: var(--face-mono);
   font-size: var(--size-small);
   color: var(--text-muted);
+  min-width: 0;  /* lets the state shrink to its ellipsis instead of squeezing the title */
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -863,6 +903,10 @@ h3 {
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: var(--space-3) var(--space-4);
 }
+
+/* One control per row, for selects whose options are sentences ("Non-RGP
+   commercial (connected load up to 5 kW)") — side by side, both got cut off. */
+.grid.grid-stack { grid-template-columns: minmax(0, 1fr); }
 
 /* ===========================================================================
    Field, inputs, controls
@@ -1123,6 +1167,24 @@ button.link {
 button.link:hover:not(:disabled) {
   background: none;
   color: var(--accent);
+}
+
+/* Remove, on a row. Red words rather than a red-outlined box in every row:
+   the action is still unmistakable, and the form stops looking alarmed. */
+button.link.danger { color: var(--alert); }
+button.link.danger:hover:not(:disabled) { color: var(--alert); text-decoration-thickness: 2px; }
+
+/* For a control whose visible face is something else — the bill picker. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* ===========================================================================
@@ -1486,8 +1548,158 @@ tfoot th:first-child {
   font-weight: 500;
 }
 
+/* Money inside a sentence is still a figure (BRAND.md §4.1). */
+.check .amount,
+.crosscheck-line .amount { font-family: var(--face-mono); }
+
 .check.ok { color: var(--ok); }
 .check.bad { color: var(--alert); }
+
+/* ===========================================================================
+   Reading the bill — upload, provenance, cross-check (E3)
+   =========================================================================== */
+
+/* The word on a field whose value a model read rather than the owner typing it.
+   A word and not a dot, deliberately: this is the thing D-18 asks a person to
+   look at, and an icon is what the eye learns to skip. */
+.from-bill {
+  margin-left: var(--space-2);
+  padding: 1px 6px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  color: var(--accent);
+  font-size: var(--size-micro);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: lowercase;
+  white-space: nowrap;
+}
+
+/* The field itself, so the unchecked ones are findable by scrolling rather
+   than by reading every label. */
+.field-read > input {
+  border-color: var(--accent);
+  background: var(--surface-raised);
+}
+
+.uploads {
+  margin: var(--space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.uploads li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.upload-name { font-weight: 500; }
+
+.uploads li .hint { flex: 1 1 auto; margin: 0; }
+
+.uploads li button { flex: none; }
+
+/* The printed-payable cross-check (E3.3). It gets the size it does because a
+   disagreement here means somebody is about to be asked for the wrong amount;
+   D-18's whole argument for reading bills at all rests on this one figure. */
+.crosscheck {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
+  margin: var(--space-4) 0;
+  padding: var(--space-3);
+  border-left: 3px solid var(--ok);
+  border-radius: var(--radius-sm);
+  font-size: var(--size-small);
+}
+
+.crosscheck.ok { border-left-color: var(--ok); color: var(--ok); }
+
+.crosscheck.bad {
+  border-left-color: var(--alert);
+  background: var(--alert-soft);
+  color: var(--text);
+}
+
+.crosscheck-figure {
+  flex: none;
+  color: var(--alert);
+  font-size: var(--size-title);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.crosscheck-line { flex: 1 1 14ch; font-weight: 500; }
+
+.crosscheck .hint { flex: 1 1 100%; margin: 0; }
+
+/* The confirm gate (E3.4). Marked as a card so it reads as a step rather than
+   a notification — it is a thing the owner does, not a thing they dismiss. */
+/* The reader sits at the top of step 2, ruled off from the fields it fills. */
+.reader {
+  margin: 0 0 var(--space-5);
+  padding-bottom: var(--space-5);
+  border-bottom: 1px solid var(--border);
+}
+
+.reader-title {
+  margin: 0 0 var(--space-1);
+  font-weight: 600;
+}
+
+.reader .hint { margin: 0 0 var(--space-3); max-width: 68ch; }
+
+.file-pick {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 12px 18px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunk);
+  color: var(--text);
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+
+.file-pick:hover { border-color: var(--text-muted); }
+
+.file-pick:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.file-pick.is-disabled { opacity: 0.55; cursor: not-allowed; }
+
+.reader-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.reader .check { margin-bottom: 0; }
+
+/* The confirm gate (E3.4), under the reader. Ruled in the accent so it reads as
+   a step the owner takes, not a notification they dismiss. */
+.confirm {
+  margin: 0 0 var(--space-5);
+  padding: var(--space-1) 0 var(--space-1) var(--space-4);
+  border-left: 3px solid var(--accent);
+}
+
+.confirm .hint { margin: var(--space-3) 0 0; }
+
+.confirm .from-bill { margin-left: 0; }
 
 /* ===========================================================================
    History
@@ -1608,8 +1820,6 @@ tfoot th:first-child {
     align-self: flex-start;
     margin-top: var(--space-1);
   }
-
-  .panel-actions-split { flex-direction: column; }
 
   /* There is no room to write a household's name and its amount inside a
      segment 130px wide; the bar becomes the bare proportion it is in the answer

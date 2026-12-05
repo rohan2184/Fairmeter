@@ -2,13 +2,27 @@ import { daysBetween, isValidDate } from '../engine/align';
 import { rateKey, slabRateKey } from '../engine/providers/build';
 import { PROVIDERS, findPlan, findProvider } from '../engine/providers/registry';
 import type { ChargeTemplate } from '../engine/providers/types';
+import type { ReactNode } from 'react';
 import { Disclosure } from './Disclosure';
 import { Section } from './Section';
 import { withPlan, type BillFields } from './formState';
+import { isMarked, isRateMarked, noMarks, type ReadMarks } from './readMarks';
 
 interface Props {
   value: BillFields;
   onChange: (next: BillFields) => void;
+  /** Which values came off the bill rather than the keyboard (D-18, E3.2). */
+  read?: ReadMarks;
+  /** Typing in a marked field makes the value the owner's; the mark goes. */
+  onUnmark?: (key: string) => void;
+  onUnmarkRate?: (key: string) => void;
+  /**
+   * Reading the bill instead of typing it (E3.1) — rendered at the top of step 2,
+   * after the provider is chosen, because the request carries the chosen plan.
+   */
+  reader?: ReactNode;
+  /** Empties every field. Lives on step 1's title line, out of the hero. */
+  onClear?: () => void;
 }
 
 const UNIT: Record<ChargeTemplate['kind'], string> = {
@@ -67,6 +81,22 @@ function driftState(value: BillFields): string {
     : `${Math.abs(drift)} day${Math.abs(drift) === 1 ? '' : 's'} ${drift > 0 ? 'more' : 'less'} than the bill — corrected`;
 }
 
+/**
+ * Provenance on one value: it was read off the bill and nobody has checked it.
+ *
+ * Deliberately a word and not an icon. The whole point of D-18 is that a person
+ * looks at these before they mean anything, and a small coloured dot is
+ * something the eye learns to stop seeing. It disappears the moment the field
+ * is edited, because after that the value is the owner's.
+ */
+function FromBill() {
+  return (
+    <span className="from-bill" title="Read from the bill — check it against the paper. Editing it clears this.">
+      from bill
+    </span>
+  );
+}
+
 /** The star. `aria-hidden` because the input already carries aria-required. */
 function Required() {
   return (
@@ -81,15 +111,27 @@ function slabLabel(i: number, widthPerMonth: number | undefined): string {
   return `${i === 0 ? 'First' : 'Next'} ${widthPerMonth} units/month`;
 }
 
-export function BillForm({ value, onChange }: Props) {
+export function BillForm({
+  value,
+  onChange,
+  read = noMarks(),
+  onUnmark,
+  onUnmarkRate,
+  reader,
+  onClear,
+}: Props) {
   const provider = findProvider(value.providerId);
   const plan = findPlan(provider, value.planId);
 
-  const set = (k: keyof BillFields) => (e: React.ChangeEvent<HTMLInputElement>) =>
+  const set = (k: keyof BillFields) => (e: React.ChangeEvent<HTMLInputElement>) => {
     onChange({ ...value, [k]: e.target.value });
+    onUnmark?.(String(k));
+  };
 
-  const setRate = (key: string) => (e: React.ChangeEvent<HTMLInputElement>) =>
+  const setRate = (key: string) => (e: React.ChangeEvent<HTMLInputElement>) => {
     onChange({ ...value, rates: { ...value.rates, [key]: e.target.value } });
+    onUnmarkRate?.(key);
+  };
 
   /**
    * `required` marks the fields the engine cannot produce a split without —
@@ -107,10 +149,11 @@ export function BillForm({ value, onChange }: Props) {
     type: 'text' | 'number' | 'date' = 'number',
     required = false,
   ) => (
-    <label className="field">
+    <label className={isMarked(read, k) ? 'field field-read' : 'field'}>
       <span className="field-label">
         {label}
         {required && <Required />}
+        {isMarked(read, k) && <FromBill />}
       </span>
       <input
         type={type}
@@ -126,9 +169,10 @@ export function BillForm({ value, onChange }: Props) {
   );
 
   const rateField = (key: string, label: string, unit: string, hint?: string) => (
-    <label className="field" key={key}>
+    <label className={isRateMarked(read, key) ? 'field field-read' : 'field'} key={key}>
       <span className="field-label">
         {label} <span className="unit">({unit})</span>
+        {isRateMarked(read, key) && <FromBill />}
       </span>
       <input
         type="number"
@@ -162,8 +206,15 @@ export function BillForm({ value, onChange }: Props) {
         step={1}
         title="Your electricity provider"
         lede="Picking these fills in the published rates."
+        actions={
+          onClear && (
+            <button type="button" className="link" onClick={onClear}>
+              Clear the form
+            </button>
+          )
+        }
       >
-        <div className="grid">
+        <div className="grid grid-stack">
           <label className="field">
             <span className="field-label">Provider</span>
             <select
@@ -181,7 +232,7 @@ export function BillForm({ value, onChange }: Props) {
             </select>
           </label>
 
-          <label className="field wide">
+          <label className="field">
             <span className="field-label">Tariff category</span>
             <select
               value={plan.id}
@@ -234,8 +285,10 @@ export function BillForm({ value, onChange }: Props) {
         id="bill"
         step={2}
         title="The official bill"
-        lede="Copy these straight off the utility bill, in rupees, exactly as printed."
+        lede="Read it off the bill, or copy it in by hand — in rupees, exactly as printed."
       >
+        {reader}
+
         <p className="hint req-legend">
           <span className="req" aria-hidden="true">
             *

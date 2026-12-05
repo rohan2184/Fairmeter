@@ -10,16 +10,24 @@ const CHROME: Record<'light' | 'dark', string> = {
   dark: '#191b16', // --ink-950
 };
 
+/**
+ * What a first visit gets: the light sheet, whatever the OS is set to. The
+ * owner chose this on 2026-12-04 — the ledger is a paper document first.
+ * "System" is still one click away and is remembered once chosen. Must match
+ * the pre-paint script in index.html and the static pages.
+ */
+const DEFAULT_MODE: ThemeMode = 'light';
+
 const isMode = (v: unknown): v is ThemeMode =>
   v === 'light' || v === 'dark' || v === 'system';
 
 export function readTheme(): ThemeMode {
   try {
     const stored = localStorage.getItem(KEY);
-    return isMode(stored) ? stored : 'system';
+    return isMode(stored) ? stored : DEFAULT_MODE;
   } catch {
-    // Private mode, or storage blocked. Following the system is the right default.
-    return 'system';
+    // Private mode, or storage blocked.
+    return DEFAULT_MODE;
   }
 }
 

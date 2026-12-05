@@ -13,7 +13,7 @@ import type { ModelUsage } from './bedrock';
 import { reviewed } from './diagnose';
 import { buildLogLine, consoleSink, type LogSink } from './log';
 import { extractionPrompt } from './prompt';
-import { declaredKind, sniff } from './sniff';
+import { declaredKind, sniff } from '../../app/src/extract/sniff';
 
 /**
  * The extraction Lambda (D-17, E1.1).
@@ -40,11 +40,22 @@ export interface HttpResponse {
   body: string;
 }
 
-/** What E1.2 implements: one Messages call, returning the raw JSON text. */
+/** One file that survived the gate: its bytes, and what they actually are. */
+export interface GatedDocument {
+  document: Uint8Array;
+  kind: DocumentKind;
+}
+
+/**
+ * What E1.2 implements: one Messages call, returning the raw JSON text.
+ *
+ * `documents` is a list in the order the browser sent them — front first — and
+ * they go into a SINGLE call, because a bill's two sides are one document for
+ * the purpose of reading it, and D-21 allows one call (D-27).
+ */
 export interface ModelReader {
   (input: {
-    document: Uint8Array;
-    kind: DocumentKind;
+    documents: GatedDocument[];
     provider: ProviderProfile;
     plan: TariffPlan;
     prompt: string;
@@ -100,7 +111,7 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
 type Gated =
-  | { ok: true; request: ExtractRequest; document: Uint8Array; kind: DocumentKind }
+  | { ok: true; request: ExtractRequest; documents: GatedDocument[] }
   | { ok: false; result: ExtractResult };
 
 /**
@@ -142,67 +153,98 @@ export function gate(event: HttpEvent): Gated {
   }
   if (!isRecord(parsed)) return no('bad-request', 'The request body was not an object.');
 
-  const { providerId, planId, data, declaredType } = parsed;
+  const { providerId, planId } = parsed;
   if (typeof providerId !== 'string' || typeof planId !== 'string')
     return no('bad-request', 'The request named no tariff to read the bill against.');
-  if (typeof data !== 'string' || data.trim() === '')
+
+  // One or two files, front first (D-27). A single `data` string is not
+  // accepted: the shape changed when the bill turned out to have two sides, and
+  // quietly accepting the old one would let a stale caller send half a bill and
+  // get a `back-page-missing` it could do nothing about.
+  const list = parsed.documents;
+  if (!Array.isArray(list) || list.length === 0)
     return no('empty', 'No bill was uploaded.');
+  if (list.length > LIMITS.maxDocuments)
+    return no(
+      'bad-request',
+      `A bill has two sides, so at most ${LIMITS.maxDocuments} files can be sent at once.`,
+    );
 
   // An unknown id is the caller's mistake, and it must not reach the model:
   // that would be a paid call that cannot produce a usable answer.
   const found = resolve(providerId, planId);
   if (!('provider' in found)) return { ok: false, result: { ok: false, error: found } };
 
-  // BEFORE decoding. The point of a size cap is that the oversized thing is
-  // never built (D-20).
-  const size = base64Bytes(data);
-  if (size > LIMITS.maxBytes)
-    return no(
-      'too-large',
-      `That file is ${(size / 1024 / 1024).toFixed(1)} MB, over the ` +
-        `${LIMITS.maxBytes / 1024 / 1024} MB limit. A photograph of the bill is usually far smaller.`,
-    );
+  const documents: GatedDocument[] = [];
+  const request: ExtractRequest = { providerId, planId, documents: [] };
+  let total = 0;
 
-  // `Buffer.from` is lenient with base64 and silently drops what it cannot
-  // read, so what came out is measured as well as what went in.
-  const document = new Uint8Array(Buffer.from(data, 'base64'));
-  if (document.length === 0) return no('empty', 'No bill was uploaded.');
-  if (document.length > LIMITS.maxBytes)
-    return no('too-large', 'That file is over the upload limit.');
+  // Each file is judged on its own — its own size, its own magic bytes, its own
+  // declaration — because that is what makes the sniff mean anything. The
+  // ordinal is in the messages so "that file" is identifiable when two were
+  // sent; `side` says front or back in the owner's words, not an index.
+  for (const [index, entry] of list.entries()) {
+    const side = list.length === 1 ? 'That file' : index === 0 ? 'The first file' : 'The second file';
 
-  // The file itself decides what it is. Never the extension, never a
-  // `Content-Type` the caller chose (D-20).
-  const kind = sniff(document);
-  if (!kind)
-    return no(
-      'unsupported-type',
-      'That file is not a PDF, a JPEG or a PNG. A photograph of the bill, or the PDF the ' +
-        'utility emailed, both work.',
-    );
+    if (!isRecord(entry)) return no('bad-request', `${side} was not a file.`);
+    const { data, declaredType } = entry;
+    if (typeof data !== 'string' || data.trim() === '')
+      return no('empty', 'No bill was uploaded.');
 
-  // Both sides confident and disagreeing. A vague declaration — some Android
-  // cameras say `application/octet-stream` — is not a disagreement, and must
-  // not be treated as one: that would block a real owner, which D-20 says is
-  // worse than no control at all.
-  const claimed = typeof declaredType === 'string' ? declaredKind(declaredType) : null;
-  if (claimed && claimed !== kind)
-    return no(
-      'content-mismatch',
-      `That file is labelled ${claimed.toUpperCase()} but its contents are ${kind.toUpperCase()}. ` +
-        'Re-save it and try again.',
-    );
+    // BEFORE decoding. The point of a size cap is that the oversized thing is
+    // never built (D-20).
+    const size = base64Bytes(data);
+    if (size > LIMITS.maxBytes)
+      return no(
+        'too-large',
+        `${side} is ${(size / 1024 / 1024).toFixed(1)} MB, over the ` +
+          `${LIMITS.maxBytes / 1024 / 1024} MB limit for one file. A photograph of the bill is usually far smaller.`,
+      );
+    total += size;
+    if (total > LIMITS.maxTotalBytes)
+      return no(
+        'too-large',
+        `Those files come to ${(total / 1024 / 1024).toFixed(1)} MB together, over the ` +
+          `${LIMITS.maxTotalBytes / 1024 / 1024} MB limit for one upload.`,
+      );
 
-  return {
-    ok: true,
-    request: {
-      providerId,
-      planId,
+    // `Buffer.from` is lenient with base64 and silently drops what it cannot
+    // read, so what came out is measured as well as what went in.
+    const document = new Uint8Array(Buffer.from(data, 'base64'));
+    if (document.length === 0) return no('empty', 'No bill was uploaded.');
+    if (document.length > LIMITS.maxBytes)
+      return no('too-large', `${side} is over the upload limit.`);
+
+    // The file itself decides what it is. Never the extension, never a
+    // `Content-Type` the caller chose (D-20).
+    const kind = sniff(document);
+    if (!kind)
+      return no(
+        'unsupported-type',
+        `${side} is not a PDF, a JPEG or a PNG. A photograph of the bill, or the PDF the ` +
+          'utility emailed, both work.',
+      );
+
+    // Both sides confident and disagreeing. A vague declaration — some Android
+    // cameras say `application/octet-stream` — is not a disagreement, and must
+    // not be treated as one: that would block a real owner, which D-20 says is
+    // worse than no control at all.
+    const claimed = typeof declaredType === 'string' ? declaredKind(declaredType) : null;
+    if (claimed && claimed !== kind)
+      return no(
+        'content-mismatch',
+        `${side} is labelled ${claimed.toUpperCase()} but its contents are ${kind.toUpperCase()}. ` +
+          'Re-save it and try again.',
+      );
+
+    documents.push({ document, kind });
+    request.documents.push({
       data,
       declaredType: typeof declaredType === 'string' ? declaredType : '',
-    },
-    document,
-    kind,
-  };
+    });
+  }
+
+  return { ok: true, request, documents };
 }
 
 /**
@@ -233,7 +275,12 @@ export function createHandler(deps: ModelReader | HandlerDeps) {
       return respond(checked.result);
     }
 
-    const { request, document, kind } = checked;
+    const { request, documents } = checked;
+    // What the log is allowed to say about the upload: how big it was, what the
+    // magic bytes said, and how many files there were. Never anything read off
+    // them (D-19).
+    const bytes = documents.reduce((n, d) => n + d.document.length, 0);
+    const kind = documents[0].kind;
     // `gate` already resolved these; this is the narrowing, not a second
     // decision.
     const found = resolve(request.providerId, request.planId);
@@ -243,8 +290,9 @@ export function createHandler(deps: ModelReader | HandlerDeps) {
     const record = (result: ExtractResult): HttpResponse => {
       log(
         buildLogLine({
-          bytes: document.length,
+          bytes,
           kind,
+          documents: documents.length,
           result,
           usage: usage?.(),
           ms: now() - started,
@@ -255,8 +303,7 @@ export function createHandler(deps: ModelReader | HandlerDeps) {
 
     try {
       const text = await read({
-        document,
-        kind,
+        documents,
         provider,
         plan,
         prompt: extractionPrompt(provider, plan),

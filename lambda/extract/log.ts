@@ -33,8 +33,15 @@ export interface LogLine {
   event: 'extract';
   /** Bytes of document, after decoding. The one figure D-19 names. */
   bytes: number;
-  /** The other: what the magic bytes said it was. Never the caller's claim. */
+  /**
+   * The other: what the magic bytes said it was. Never the caller's claim.
+   *
+   * With two files this is the FIRST one's kind — in practice both sides of a
+   * bill are photographed the same way, and the pair is one upload.
+   */
   kind: DocumentKind | 'rejected';
+  /** How many files were in the upload: one PDF, or two photographs (D-27). */
+  documents?: number;
   /** `ok`, or the error code. Never a message — messages quote the bill. */
   outcome: string;
   /** How many fields came back filled, as counts. Never which, never what. */
@@ -76,12 +83,14 @@ function summarise(result: ExtractResult): Partial<LogLine> {
 export function buildLogLine(input: {
   bytes: number;
   kind: DocumentKind | 'rejected';
+  documents?: number;
   result: ExtractResult;
   usage?: ModelUsage | null;
   ms?: number;
 }): LogLine {
-  const { bytes, kind, result, usage, ms } = input;
+  const { bytes, kind, documents, result, usage, ms } = input;
   const line: LogLine = { event: 'extract', bytes, kind, outcome: 'ok', ...summarise(result) };
+  if (documents !== undefined) line.documents = documents;
   if (usage) {
     line.inputTokens = usage.inputTokens;
     line.outputTokens = usage.outputTokens;

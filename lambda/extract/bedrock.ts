@@ -54,6 +54,13 @@ export const MAX_OUTPUT_TOKENS = 4096;
  *
  * `logged.usage.thinkingTokens` is what turns this from an opinion into a
  * measurement; E5.1's eval is where it gets settled.
+ *
+ * Recorded as **D-26**, deliberately provisional: the owner's call in S3a was to
+ * keep `medium` and decide once there is a number, not to argue it out in
+ * advance. If thinking plus answer approaches the ceiling, the fix is to raise
+ * `MAX_OUTPUT_TOKENS` — amending D-22 — rather than to lower effort quietly,
+ * because that ceiling's job was to bound a runaway, not to trim a legitimate
+ * read.
  */
 export const EFFORT = 'medium' as const;
 
@@ -119,7 +126,7 @@ export function createBedrockReader(
 ): BedrockReader {
   let usage: ModelUsage | null = null;
 
-  const read: ModelReader = async ({ document, kind, prompt, schema }) => {
+  const read: ModelReader = async ({ documents, prompt, schema }) => {
     const response = await client.messages.create({
       model: MODEL_ID,
       max_tokens: MAX_OUTPUT_TOKENS,
@@ -134,10 +141,13 @@ export function createBedrockReader(
         {
           role: 'user',
           content: [
-            // The document goes before the text, which is what the model reads
-            // best, and both pages arrive in this one block when the upload has
-            // both (E3.1).
-            documentBlock(kind, Buffer.from(document).toString('base64')),
+            // The documents go before the text, which is what the model reads
+            // best. Both sides of the bill arrive here in the order the browser
+            // sent them — front first — in ONE call (D-21, D-27): an emailed PDF
+            // as a single two-page block, photographs as two.
+            ...documents.map((d) =>
+              documentBlock(d.kind, Buffer.from(d.document).toString('base64')),
+            ),
             { type: 'text', text: prompt },
           ],
         },

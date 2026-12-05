@@ -127,7 +127,11 @@ describe('E1.4 — the log carries size and content type, and nothing off the pa
 
 describe('E1.4 — the handler emits exactly one line per request', () => {
   const body = (data: string) =>
-    JSON.stringify({ providerId: 'torrent-ahmedabad', planId: 'nonRgp-upto5kw', data });
+    JSON.stringify({
+      providerId: 'torrent-ahmedabad',
+      planId: 'nonRgp-upto5kw',
+      documents: [{ data, declaredType: '' }],
+    });
 
   it('logs a rejected request without ever having read it', async () => {
     const lines: LogLine[] = [];

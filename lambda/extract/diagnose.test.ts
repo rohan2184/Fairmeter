@@ -56,8 +56,7 @@ async function run(response: Record<string, unknown>): Promise<{
     body: JSON.stringify({
       providerId: provider.id,
       planId: plan.id,
-      data: PDF,
-      declaredType: 'application/pdf',
+      documents: [{ data: PDF, declaredType: 'application/pdf' }],
     }),
     requestContext: { http: { method: 'POST' } },
   });

@@ -9,9 +9,31 @@ interface Props {
   onContinue: (cycle: SavedCycle) => void;
   onChanged: () => void;
   totalsFor: (cycle: SavedCycle) => { units: number; payable: number } | null;
+  /**
+   * Ids of the cycles that have a scan (E4.2). Ids rather than the images: a
+   * history of a year of bills is a hundred megabytes, and none of it is needed
+   * to draw a table. A cycle whose id is absent simply has no scan row — which
+   * is the normal case on a cleared browser, a different device or a private
+   * window, and must look like nothing at all rather than an empty frame.
+   */
+  scanIds?: string[];
+  onViewScan?: (cycleId: string) => void;
+  /** Removes the image and keeps the figures. Also used when a cycle is deleted. */
+  onForgetScan?: (cycleId: string) => void;
 }
 
-export function History({ store, cycles, onLoad, onContinue, onChanged, totalsFor }: Props) {
+export function History({
+  store,
+  cycles,
+  onLoad,
+  onContinue,
+  onChanged,
+  totalsFor,
+  scanIds = [],
+  onViewScan,
+  onForgetScan,
+}: Props) {
+  const hasScan = new Set(scanIds);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const doExport = () => {
@@ -99,11 +121,33 @@ export function History({ store, cycles, onLoad, onContinue, onChanged, totalsFo
                         Open
                       </button>
                       <button onClick={() => onContinue(c)}>Start next cycle</button>
+                      {hasScan.has(c.id) && onViewScan && (
+                        <button className="ghost" onClick={() => onViewScan(c.id)}>
+                          View scan
+                        </button>
+                      )}
+                      {hasScan.has(c.id) && onForgetScan && (
+                        <button
+                          className="ghost"
+                          onClick={() => {
+                            // A bill carries a name, an address and a consumer
+                            // number. Dropping the image must not cost the split
+                            // it produced (D-28).
+                            if (confirm('Remove the scan of this bill? The figures are kept.'))
+                              onForgetScan(c.id);
+                          }}
+                        >
+                          Remove scan
+                        </button>
+                      )}
                       <button
                         className="ghost danger"
                         onClick={() => {
                           if (confirm(`Delete "${c.label || c.bill.billingMonth}"?`)) {
                             store.remove(c.id);
+                            // The scan goes with it: a receipt outliving the
+                            // record it belongs to is a leak, not an archive.
+                            onForgetScan?.(c.id);
                             onChanged();
                           }
                         }}

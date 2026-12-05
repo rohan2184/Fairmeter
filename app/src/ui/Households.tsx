@@ -45,7 +45,7 @@ export function Households({ rows, policy, priorDate, onChange, onPolicyChange }
                 <span>Has a sub-meter</span>
               </label>
               <button
-                className="ghost danger"
+                className="link danger"
                 onClick={() => onChange(rows.filter((x) => x.id !== r.id))}
                 disabled={rows.length <= 1}
                 title={rows.length <= 1 ? 'At least one household is required' : 'Remove'}
@@ -105,7 +105,10 @@ export function Households({ rows, policy, priorDate, onChange, onPolicyChange }
       </div>
 
       <div className="row-actions">
-        <button onClick={() => onChange([...rows, blankRow(`Household ${rows.length + 1}`)])}>
+        <button
+          className="ghost"
+          onClick={() => onChange([...rows, blankRow(`Household ${rows.length + 1}`)])}
+        >
           + Add household with sub-meter
         </button>
         <button

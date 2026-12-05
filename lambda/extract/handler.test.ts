@@ -39,11 +39,14 @@ const event = (body: unknown, extra: Partial<HttpEvent> = {}): HttpEvent => ({
   ...extra,
 });
 
-const request = (data: string, declaredType = 'application/pdf') => ({
+/** One file, which is the emailed-PDF case. `upload` sends the two-sided one. */
+const request = (data: string, declaredType = 'application/pdf') =>
+  upload([{ data, declaredType }]);
+
+const upload = (documents: { data: string; declaredType?: string }[]) => ({
   providerId: provider.id,
   planId: plan.id,
-  data,
-  declaredType,
+  documents,
 });
 
 const parse = (body: string): ExtractResult => JSON.parse(body) as ExtractResult;
@@ -139,7 +142,11 @@ describe('the gate, before any model call', () => {
     const { read, calls } = spy();
     const handler = createHandler(read);
     const res = await handler(
-      event({ providerId: 'nope', planId: plan.id, data: b64(PDF), declaredType: '' }),
+      event({
+        providerId: 'nope',
+        planId: plan.id,
+        documents: [{ data: b64(PDF), declaredType: '' }],
+      }),
     );
     expect(errorOf(res.body).code).toBe('internal');
     expect(calls).toHaveLength(0);
@@ -162,7 +169,7 @@ describe('the gate, before any model call', () => {
     ] as const) {
       // Declared as nothing in particular, which is what a phone often sends.
       const checked = gate(event(request(b64([...bytes]), 'application/octet-stream')));
-      expect(checked.ok && checked.kind).toBe(kind);
+      expect(checked.ok && checked.documents[0].kind).toBe(kind);
     }
   });
 
@@ -183,18 +190,117 @@ describe('the gate, before any model call', () => {
   });
 });
 
+describe('both sides of the bill (D-27)', () => {
+  it('takes two files and hands the model both, in the order sent', async () => {
+    const { read, calls } = spy();
+    const res = await createHandler(read)(
+      event(
+        upload([
+          { data: b64(JPEG), declaredType: 'image/jpeg' },
+          { data: b64(PNG), declaredType: 'image/png' },
+        ]),
+      ),
+    );
+    // The spy answers `{}`, so the READ is empty and `diagnose` calls it
+    // unreadable — which is the right verdict and not what this test is about.
+    // What it is about is what the gate handed over.
+    expect(res.statusCode).toBe(422);
+    expect(calls).toHaveLength(1);
+    // One call, not two — the pair is one read (D-21).
+    const input = calls[0] as { documents: { kind: string }[] };
+    expect(input.documents.map((d) => d.kind)).toEqual(['jpeg', 'png']);
+  });
+
+  it('sniffs each file on its own, so a bad back page is caught', async () => {
+    const { read, calls } = spy();
+    const res = await createHandler(read)(
+      event(
+        upload([
+          { data: b64(JPEG), declaredType: 'image/jpeg' },
+          { data: b64(ZIP), declaredType: 'image/jpeg' },
+        ]),
+      ),
+    );
+    expect(res.statusCode).toBe(415);
+    expect(errorOf(res.body).code).toBe('unsupported-type');
+    // The message says WHICH file, because two were sent and one is fine.
+    expect(errorOf(res.body).message).toContain('second file');
+    expect(calls).toHaveLength(0);
+  });
+
+  it('rejects more files than a bill has sides', async () => {
+    const { read, calls } = spy();
+    const res = await createHandler(read)(
+      event(upload([{ data: b64(PDF) }, { data: b64(PDF) }, { data: b64(PDF) }])),
+    );
+    expect(res.statusCode).toBe(400);
+    expect(errorOf(res.body).code).toBe('bad-request');
+    expect(calls).toHaveLength(0);
+  });
+
+  it('rejects an empty list and a missing one as an empty upload', async () => {
+    const { read, calls } = spy();
+    const handler = createHandler(read);
+    expect(errorOf((await handler(event(upload([])))).body).code).toBe('empty');
+    expect(
+      errorOf((await handler(event({ providerId: provider.id, planId: plan.id }))).body).code,
+    ).toBe('empty');
+    expect(calls).toHaveLength(0);
+  });
+
+  it('caps the pair together as well as each file (D-27)', async () => {
+    const { read, calls } = spy();
+    // Each file is inside the per-file cap; together they are over the request
+    // cap. Neither check alone would catch this.
+    const big = (n: number) =>
+      Buffer.concat([
+        Buffer.from(Uint8Array.from(JPEG)),
+        Buffer.alloc(n - JPEG.length, 0x20),
+      ]).toString('base64');
+    const half = LIMITS.maxTotalBytes / 2;
+    const res = await createHandler(read)(
+      event(upload([{ data: big(half) }, { data: big(half + 1) }])),
+    );
+    expect(res.statusCode).toBe(413);
+    expect(errorOf(res.body).code).toBe('too-large');
+    expect(calls).toHaveLength(0);
+  });
+
+  it('accepts two files that together sit exactly at the request cap', () => {
+    const big = (n: number) =>
+      Buffer.concat([
+        Buffer.from(Uint8Array.from(JPEG)),
+        Buffer.alloc(n - JPEG.length, 0x20),
+      ]).toString('base64');
+    const half = LIMITS.maxTotalBytes / 2;
+    const checked = gate(event(upload([{ data: big(half) }, { data: big(half) }])));
+    expect(checked.ok).toBe(true);
+  });
+
+  it('logs how many files arrived, and their total size, and nothing else about them', async () => {
+    const { read } = spy();
+    const lines: import('./log').LogLine[] = [];
+    await createHandler({ read, log: (line) => lines.push(line) })(
+      event(upload([{ data: b64(JPEG) }, { data: b64(PNG) }])),
+    );
+    expect(lines).toHaveLength(1);
+    expect(lines[0].documents).toBe(2);
+    expect(lines[0].bytes).toBe(JPEG.length + PNG.length);
+  });
+});
+
 describe('the handler, once the gate has passed', () => {
   it('hands the model the sniffed kind, the prompt and the generated schema', async () => {
     const { read, calls } = spy();
     await createHandler(read)(event(request(b64(JPEG), 'image/jpeg')));
     expect(calls).toHaveLength(1);
     const input = calls[0] as {
-      kind: string;
+      documents: { kind: string }[];
       prompt: string;
       schema: { properties?: Record<string, unknown> };
       provider: { id: string };
     };
-    expect(input.kind).toBe('jpeg');
+    expect(input.documents.map((d) => d.kind)).toEqual(['jpeg']);
     expect(input.provider.id).toBe(provider.id);
     expect(input.prompt).toContain('TWO SIDES');
     expect(Object.keys(input.schema.properties ?? {})).toContain('rates');
