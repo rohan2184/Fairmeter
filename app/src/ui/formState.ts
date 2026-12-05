@@ -409,6 +409,20 @@ export const blankRow = (name: string, metered = true): HouseholdRow => ({
   prior: '',
 });
 
+/**
+ * The households that go with `sampleBill()`, so the sample shows a real split
+ * rather than one household owing everything.
+ *
+ * The bill is real; these sub-meter readings are ILLUSTRATIVE — no sub-meter
+ * reading survives for July 2026. First floor's opening figure continues the
+ * spreadsheet's last cycle (Apr-May-26 closed at 9170.0), and 68 of the bill's
+ * 161 units is in line with that household's history.
+ */
+export const sampleRows = (): HouseholdRow[] => [
+  blankRow('Ground floor', false),
+  { ...blankRow('First floor'), previous: '9170', present: '9238' },
+];
+
 export const blankCommonRow = (name: string): CommonMeterRow => ({
   id: newId(),
   name,

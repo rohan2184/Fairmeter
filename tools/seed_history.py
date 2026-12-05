@@ -3,7 +3,7 @@ Turn the owner's original spreadsheet into an importable history file.
 
     python tools/seed_history.py
 
-Reads `Monthly Meter Reading Form (Responses).xlsx` and writes
+Reads `reference/Monthly Meter Reading Form (Responses).xlsx` and writes
 `seed/spreadsheet-history.json`, which the app's History panel imports as-is
 (same shape as its own "Export backup").
 
@@ -38,7 +38,7 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 
 ROOT = Path(__file__).resolve().parent.parent
-XLSX = ROOT / "Monthly Meter Reading Form (Responses).xlsx"
+XLSX = ROOT / "reference" / "Monthly Meter Reading Form (Responses).xlsx"
 OUT = ROOT / "seed" / "spreadsheet-history.json"
 
 NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}

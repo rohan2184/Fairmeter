@@ -11,7 +11,6 @@ interface Props {
   lastSaved?: string;
   onSample: () => void;
   onContinue: () => void;
-  onClear: () => void;
 }
 
 /** What the specimen shows before there is anything real to show. */
@@ -29,7 +28,7 @@ const EXAMPLE: (RailSegment & { units: number })[] = [
  * to this cycle's real shares, so the promise and the result are literally the
  * same object.
  */
-export function Hero({ result, billingMonth, lastSaved, onSample, onContinue, onClear }: Props) {
+export function Hero({ result, billingMonth, lastSaved, onSample, onContinue }: Props) {
   const live = result && result.shares.length > 0;
   const segments: RailSegment[] = live
     ? result.shares.map((s) => ({ id: s.householdId, name: s.name, ratio: s.ratio, total: s.total }))
@@ -46,10 +45,10 @@ export function Hero({ result, billingMonth, lastSaved, onSample, onContinue, on
           <p className="eyebrow">One connection · several households</p>
           <h1>One bill in. Everyone’s share out.</h1>
           <p className="hero-lede">
-            Type in what the utility charged and what each sub-meter read. Every line of the
-            bill — energy, fixed charges, fuel surcharge, duty, even last month’s dues — is
-            divided by the units each household actually used, and the shares add up to the
-            printed total exactly.
+            Read the bill in from a photo or type it, then add what each sub-meter read. Every
+            line of the bill — energy, fixed charges, fuel surcharge, duty, even last month’s
+            dues — is divided by the units each household actually used, and the shares add up
+            to the printed total exactly.
           </p>
 
           <div className="hero-actions">
@@ -62,14 +61,11 @@ export function Hero({ result, billingMonth, lastSaved, onSample, onContinue, on
             <button className="ghost" onClick={onSample}>
               Fill with the sample bill
             </button>
-            <button className="link" onClick={onClear}>
-              Clear the form
-            </button>
           </div>
 
           <ul className="hero-facts">
-            <li>Nothing leaves this browser</li>
-            <li>No account, no upload</li>
+            <li>No account — your history stays in this browser</li>
+            <li>A bill you upload is read, then discarded — never stored on the server</li>
             <li>Send it on WhatsApp or print it</li>
           </ul>
         </div>

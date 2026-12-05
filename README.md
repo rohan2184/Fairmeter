@@ -51,12 +51,13 @@ npm run build
 
 | File | What's in it |
 |------|--------------|
-| [`PROBLEM_STATEMENT.md`](./PROBLEM_STATEMENT.md) | The problem, the reference bill decomposed, scope |
-| [`SPEC.md`](./SPEC.md) | Domain model, calculation contract, validation rules |
-| [`DECISIONS.md`](./DECISIONS.md) | Every policy decision, with rationale |
-| `100113210.pdf` | Reference bill (Torrent Power, Ahmedabad, July 2026) |
-| [`PROVIDERS.md`](./PROVIDERS.md) | Utility research: every tariff figure and its source |
-| [`BRAND.md`](./BRAND.md) | Type, colour, tokens, voice |
+| [`docs/PROBLEM_STATEMENT.md`](./docs/PROBLEM_STATEMENT.md) | The problem, the reference bill decomposed, scope |
+| [`docs/SPEC.md`](./docs/SPEC.md) | Domain model, calculation contract, validation rules |
+| [`docs/DECISIONS.md`](./docs/DECISIONS.md) | Every policy decision, with rationale |
+| [`docs/ROADMAP.md`](./docs/ROADMAP.md) | What gets built next, phase by phase |
+| [`reference/100113210.pdf`](./reference/100113210.pdf) | Reference bill (Torrent Power, Ahmedabad, July 2026) |
+| [`docs/PROVIDERS.md`](./docs/PROVIDERS.md) | Utility research: every tariff figure and its source |
+| [`docs/BRAND.md`](./docs/BRAND.md) | Type, colour, tokens, voice |
 | [`infra/README.md`](./infra/README.md) | How the site is hosted and deployed |
 
 ## Status

@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#f2ece1" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#191b16" media="(prefers-color-scheme: dark)" />
+    <title>Terms of use · Fairmeter</title>
+    <meta name="description" content="The terms for using Fairmeter, a free electricity bill splitter." />
+    <!--
+      Self-contained by design: no bundle, no external stylesheet, no webfont, and no
+      script beyond the theme pre-paint below. Whatever broke may be exactly the thing
+      that stops an external file loading, so this page depends on nothing.
+      Type falls back to the system stack rather than blocking on Fraunces.
+    -->
+    <style>
+      :root {
+        /* BRAND.md §7 primitives, light — a verbatim subset of app/src/styles.css. */
+        --cream-050: #fdfbf6;
+        --cream-100: #f2ece1;
+        --sand-300: #d6cdba;
+        --ink-600: #635e50;
+        --ink-900: #23281f;
+        --clay-600: #a8551f;
+        --clay-700: #8e461a;
+        --olive-500: #6b7a4a;
+        --red-600: #b23a2b;
+
+        --face-display: "Fraunces", "Iowan Old Style", Georgia, "Times New Roman", serif;
+        --face-body: "Instrument Sans", -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+        --face-mono: "DM Mono", ui-monospace, "SF Mono", "Roboto Mono", Consolas, monospace;
+
+        color-scheme: light;
+        --surface: var(--cream-100);
+        --surface-raised: var(--cream-050);
+        --text: var(--ink-900);
+        --text-muted: var(--ink-600);
+        --border: var(--sand-300);
+        --accent: var(--clay-600);
+        --accent-ink: var(--cream-050);
+        --accent-hover: var(--clay-700);
+        --seg-2: var(--olive-500);
+        --alert: var(--red-600);
+        --focus: var(--clay-600);
+      }
+
+      /* Dark map, stated twice against the same values — once for a pinned choice and
+         once for an inherited one, exactly as styles.css does it. Change one, change
+         the other. */
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --surface: #191b16;
+        --surface-raised: #23261e;
+        --text: #f0ece1;
+        --text-muted: #a8a291;
+        --border: #3a3d33;
+        --accent: #d98a4e;
+        --accent-ink: #1a1610;
+        --accent-hover: #e8a771;
+        --seg-2: #a3b573;
+        --alert: #e8735c;
+        --focus: #d98a4e;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          color-scheme: dark;
+          --surface: #191b16;
+          --surface-raised: #23261e;
+          --text: #f0ece1;
+          --text-muted: #a8a291;
+          --border: #3a3d33;
+          --accent: #d98a4e;
+          --accent-ink: #1a1610;
+          --accent-hover: #e8a771;
+          --seg-2: #a3b573;
+          --alert: #e8735c;
+          --focus: #d98a4e;
+        }
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        background: var(--surface);
+        color: var(--text);
+        font-family: var(--face-body);
+        font-size: 15px;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .bar {
+        border-bottom: 1px solid var(--border);
+      }
+      .bar-inner, .sheet {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 0 24px;
+      }
+      .bar-inner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 60px;
+      }
+      .name {
+        font-family: var(--face-display);
+        font-size: 18px;
+        font-weight: 600;
+        color: var(--text);
+        text-decoration: none;
+      }
+
+      .sheet { padding-top: 48px; padding-bottom: 64px; }
+
+      h1 {
+        font-family: var(--face-display);
+        font-weight: 600;
+        font-size: 30px;
+        line-height: 1.2;
+        letter-spacing: -0.02em;
+        margin: 0 0 8px;
+      }
+      .updated {
+        font-family: var(--face-mono);
+        font-size: 13px;
+        color: var(--text-muted);
+        margin: 0 0 32px;
+      }
+      h2 {
+        font-family: var(--face-display);
+        font-weight: 600;
+        font-size: 18px;
+        line-height: 1.3;
+        margin: 32px 0 8px;
+      }
+      p, li { max-width: 68ch; }
+      p { margin: 0 0 12px; }
+      ul { margin: 0 0 12px; padding-left: 20px; }
+      li { margin: 4px 0; }
+      .lede { color: var(--text-muted); }
+
+      a { color: var(--text); text-underline-offset: 3px; }
+      a:hover { color: var(--accent); }
+      a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+      .foot {
+        margin-top: 48px;
+        padding-top: 16px;
+        border-top: 1px solid var(--border);
+        font-size: 13px;
+        color: var(--text-muted);
+      }
+      .foot .legal { margin-right: 16px; }
+
+      @media (max-width: 600px) {
+        .bar-inner, .sheet { padding-left: 16px; padding-right: 16px; }
+        .sheet { padding-top: 32px; }
+        h1 { font-size: 24px; }
+      }
+
+      @media print {
+        :root { color-scheme: light; }
+        .bar, .foot { display: none; }
+      }
+    </style>
+    <!-- Same pre-paint theme pin as index.html, so an error page does not flash the
+         system's ground at someone who pinned the other one. -->
+    <script>
+      try {
+        var t = localStorage.getItem('fairmeter:theme');
+        // Nothing chosen yet means light (themeMode.ts DEFAULT_MODE); only an explicit
+        // "system" leaves the attribute off for prefers-color-scheme to decide.
+        if (t !== 'dark' && t !== 'system') t = 'light';
+        if (t === 'light' || t === 'dark') {
+          document.documentElement.setAttribute('data-theme', t);
+          document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
+            m.content = t === 'dark' ? '#191b16' : '#f2ece1';
+          });
+        }
+      } catch (e) {
+        /* storage blocked — still the light default, as themeMode.ts does */
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    </script>
+  </head>
+  <body>
+    <header class="bar">
+      <div class="bar-inner">
+        <a class="name" href="/">Fairmeter</a>
+        <a href="/">Back to the split</a>
+      </div>
+    </header>
+    <main class="sheet">
+      <h1>Terms of use</h1>
+      <p class="updated">Last updated 4 December 2026</p>
+
+      <p class="lede">
+        Fairmeter is a free tool for dividing one electricity bill between the households that
+        share a meter. By using it you agree to the following.
+      </p>
+
+      <h2>What Fairmeter is, and is not</h2>
+      <ul>
+        <li>
+          It is a calculator. It divides the bill you enter in proportion to the units each
+          household used, and shows its working.
+        </li>
+        <li>
+          It is <b>not</b> the utility’s bill. What you owe the utility is what the utility’s
+          bill says. How households settle between themselves is up to them.
+        </li>
+        <li>
+          Fairmeter is not affiliated with, or endorsed by, Torrent Power or any other utility
+          or regulator.
+        </li>
+      </ul>
+
+      <h2>Rates</h2>
+      <p>
+        Tariff rates are transcribed from each state regulator’s published tariff order. Where
+        they came from anywhere else, the provider is marked “indicative” in the app. Tariffs
+        change; every rate can be edited, and the figure printed on your bill is the one that
+        counts.
+      </p>
+
+      <h2>Reading a bill</h2>
+      <p>
+        When you have a bill read, an AI model proposes the figures and the app recomputes the
+        total from them. A model can misread a bill. That is why the computed total is checked
+        against the amount printed on the bill, and why nothing is saved until you confirm the
+        figures against the paper. Please do check them.
+      </p>
+      <p>
+        Only upload bills you are entitled to share, and do not use the reading service for
+        anything other than reading electricity bills. Requests are rate-limited.
+      </p>
+
+      <h2>Your data</h2>
+      <p>
+        How your information is handled is set out in the <a href="/privacy.html">privacy
+        page</a>. In short: it stays in your browser unless you choose to have a bill read.
+      </p>
+
+      <h2>No warranty</h2>
+      <p>
+        Fairmeter is provided as it is, without warranty of any kind. Its maker is not liable
+        for any loss arising from its use, including a share that was calculated from figures
+        that were entered or read incorrectly.
+      </p>
+
+      <h2>Changes</h2>
+      <p>
+        These terms may be updated as the app changes. The date at the top says when they last
+        were.
+      </p>
+
+      <p class="foot">
+        <a class="legal" href="/privacy.html">Privacy</a>
+        <a class="legal" href="/terms.html">Terms</a>
+        © 2026 Rohan Upadhyay · A <a href="https://halclyon.app">Halclyon</a> project
+      </p>
+    </main>
+  </body>
+</html>

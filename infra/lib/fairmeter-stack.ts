@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import { CfnOutput, Duration, RemovalPolicy, Stack, type StackProps } from 'aws-cdk-lib';
+import * as acm from 'aws-cdk-lib/aws-certificatemanager';
 import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
 import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
 import * as s3 from 'aws-cdk-lib/aws-s3';
@@ -13,7 +14,7 @@ import type { Construct } from 'constructs';
 const DIST = path.resolve(__dirname, '..', '..', 'app', 'dist');
 
 /** Pages that must exist in a build before it is worth deploying. */
-const REQUIRED_PAGES = ['index.html', '404.html', '50x.html'];
+const REQUIRED_PAGES = ['index.html', '404.html', '50x.html', 'privacy.html', 'terms.html'];
 
 /**
  * CSP hashes for the inline `<script>` in each page — the pre-paint theme pin, which has
@@ -51,6 +52,30 @@ export class FairmeterStack extends Stack {
           'Run `npm --prefix ../app run build` first (or use `npm run deploy`, which builds for you).',
       );
     }
+
+    // --- custom domain (optional) ------------------------------------------------------
+    // DNS for the name lives outside AWS (halclyon.app on Cloudflare), so the stack
+    // cannot validate a certificate itself: the certificate is requested once by hand, its
+    // validation CNAME added at the DNS host, and its ARN passed in here once it is ISSUED.
+    // CloudFront only accepts ACM certificates from us-east-1. Both values or neither.
+    const domainName: string | undefined = this.node.tryGetContext('domainName') || undefined;
+    const certificateArn: string | undefined = this.node.tryGetContext('certificateArn') || undefined;
+    if (Boolean(domainName) !== Boolean(certificateArn)) {
+      throw new Error('Set both `domainName` and `certificateArn` context values, or neither.');
+    }
+    if (certificateArn && !certificateArn.startsWith('arn:aws:acm:us-east-1:')) {
+      throw new Error(`CloudFront needs an ACM certificate in us-east-1; got ${certificateArn}.`);
+    }
+    const customDomain =
+      domainName && certificateArn
+        ? {
+            domainNames: [domainName],
+            certificate: acm.Certificate.fromCertificateArn(this, 'SiteCertificate', certificateArn),
+            // Only meaningful with our own certificate — with the default *.cloudfront.net one
+            // AWS fixes the policy and ignores this.
+            minimumProtocolVersion: cloudfront.SecurityPolicyProtocol.TLS_V1_2_2021,
+          }
+        : {};
 
     // Private origin. Nothing is world-readable on the bucket itself; CloudFront reads it
     // through an Origin Access Control signature.
@@ -132,11 +157,8 @@ export class FairmeterStack extends Stack {
       // excludes the Indian edges entirely; 200 buys the ones that actually serve users.
       priceClass: cloudfront.PriceClass.PRICE_CLASS_200,
       httpVersion: cloudfront.HttpVersion.HTTP2_AND_3,
-      // No `minimumProtocolVersion` here on purpose: while the distribution uses the
-      // default *.cloudfront.net certificate, its security policy is fixed by AWS and the
-      // setting is silently ignored. Set it to TLS_V1_2_2021 at the same time as adding a
-      // custom domain and ACM certificate — that is the point at which it starts to mean
-      // something.
+      // Alternate domain name, ACM certificate and TLS_V1_2_2021 — empty without a domain.
+      ...customDomain,
       defaultBehavior: {
         origin: origins.S3BucketOrigin.withOriginAccessControl(bucket),
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
@@ -217,6 +239,8 @@ export class FairmeterStack extends Stack {
         '/index.html',
         '/404.html',
         '/50x.html',
+        '/privacy.html',
+        '/terms.html',
         '/favicon.svg',
         '/icons.svg',
         '/apple-touch-icon.png',
@@ -224,7 +248,7 @@ export class FairmeterStack extends Stack {
     });
 
     new CfnOutput(this, 'SiteUrl', {
-      value: `https://${distribution.distributionDomainName}`,
+      value: `https://${domainName ?? distribution.distributionDomainName}`,
       description: 'Public URL of the deployed app',
     });
     new CfnOutput(this, 'DistributionId', {

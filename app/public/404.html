@@ -186,6 +186,9 @@
     <script>
       try {
         var t = localStorage.getItem('fairmeter:theme');
+        // Nothing chosen yet means light (themeMode.ts DEFAULT_MODE); only an explicit
+        // "system" leaves the attribute off for prefers-color-scheme to decide.
+        if (t !== 'dark' && t !== 'system') t = 'light';
         if (t === 'light' || t === 'dark') {
           document.documentElement.setAttribute('data-theme', t);
           document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
@@ -193,7 +196,8 @@
           });
         }
       } catch (e) {
-        /* storage blocked — fall through to prefers-color-scheme */
+        /* storage blocked — still the light default, as themeMode.ts does */
+        document.documentElement.setAttribute('data-theme', 'light');
       }
     </script>
   </head>
